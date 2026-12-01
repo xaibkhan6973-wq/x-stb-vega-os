@@ -3,7 +3,7 @@ schema-version = 1
 [package]
 title = "X STB"
 version = "1.0.0"
-id = "net.cabledeals.xstb"
+id = "net.cabledeals.x_stb"
 icon = "@image/icon.png"
 
 [os.version]
@@ -12,7 +12,7 @@ target = "2.0"
 
 [components]
 [[components.interactive]]
-id = "net.cabledeals.xstb.main"
+id = "net.cabledeals.x_stb.main"
 runtime-module = "/com.amazon.kepler.keplerscript.runtime.loader_2@IKeplerScript_2_0"
 launch-type = "singleton"
 categories = ["com.amazon.category.main"]
