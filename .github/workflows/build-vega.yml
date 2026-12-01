@@ -87,19 +87,18 @@ jobs:
           npm install
           npm install @amazon-devices/webview --save || true
           cat package.json
-          if npm run | grep -q "build:release"; then
-            npm run build:release
-          elif npm run | grep -q "build:app"; then
-            npm run build:app
-          else
-            npx react-native build-kepler --build-type Release || vega project build --build-type Release || npm run build
-          fi
+          npx react-native build-vega --build-type Release --build-version 1.0.0 --build-number 20022021
 
-      - name: List Generated VPKG Artifacts
+      - name: Validate & List Generated VPKG Artifacts
         run: |
           mkdir -p dist_vpkg
           find _vega_build -name "*.vpkg" -type f -exec cp -v {} dist_vpkg/ \;
           ls -lh dist_vpkg/
+          for f in dist_vpkg/*.vpkg; do
+            echo "=== VPT Validate: $f ==="
+            vega exec vpt validate "$f"
+            vega exec vpt info "$f" --json || true
+          done
 
       - name: Upload X STB Vega OS (.vpkg)
         uses: actions/upload-artifact@v4
