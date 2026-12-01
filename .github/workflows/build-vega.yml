@@ -75,14 +75,7 @@ jobs:
             RUNTIME_MOD=$(grep -E 'runtime-module\s*=' _vega_build/manifest.toml | head -n 1 || true)
             cp manifest.toml _vega_build/manifest.toml
             if [ -n "$RUNTIME_MOD" ]; then
-              python3 -c '
-import pathlib, re, sys
-p = pathlib.Path("_vega_build/manifest.toml")
-txt = p.read_text()
-rt = sys.argv[1]
-txt = re.sub(r"runtime-module\s*=.*", rt, txt, count=1)
-p.write_text(txt)
-' "$RUNTIME_MOD"
+              node -e "const fs=require('fs'); const p='_vega_build/manifest.toml'; let t=fs.readFileSync(p,'utf8'); t=t.replace(/runtime-module\s*=.*/, process.argv[1]); fs.writeFileSync(p,t);" "$RUNTIME_MOD"
             fi
           else
             cp manifest.toml _vega_build/manifest.toml
