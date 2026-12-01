@@ -58,9 +58,9 @@ jobs:
           fi
 
           rm -rf _vega_build
-          $CLI project generate --template vegaWebview --name "XSTB" --packageId "net.cabledeals.xstb" --outputDir "_vega_build" \
-            || $CLI project generate --template webview --name "XSTB" --packageId "net.cabledeals.xstb" --outputDir "_vega_build" \
-            || (mkdir -p _vega_build && cd _vega_build && $CLI project generate --template helloWorld --name "XSTB" --packageId "net.cabledeals.xstb")
+          $CLI project generate --template vegaWebview --name "XSTB" --packageId "net.cabledeals.x_stb" --outputDir "_vega_build" \
+            || $CLI project generate --template webview --name "XSTB" --packageId "net.cabledeals.x_stb" --outputDir "_vega_build" \
+            || (mkdir -p _vega_build && cd _vega_build && $CLI project generate --template helloWorld --name "XSTB" --packageId "net.cabledeals.x_stb")
 
           mkdir -p _vega_build/assets/image _vega_build/src
           cp assets/image/icon.png _vega_build/assets/image/icon.png
