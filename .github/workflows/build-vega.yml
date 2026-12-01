@@ -1,0 +1,116 @@
+name: Build X STB Vega OS (.vpkg)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-vega:
+    name: Build Vega OS VPKG on Ubuntu
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Amazon Vega SDK (Headless CI)
+        env:
+          NONINTERACTIVE: "true"
+          SKIP_VVD_INSTALL: "true"
+        run: |
+          curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash
+          for dir in "$HOME/.vega/bin" "$HOME/vega-sdk/bin" "$HOME/.kepler/bin" "$HOME/.local/bin"; do
+            if [ -d "$dir" ]; then
+              echo "$dir" >> "$GITHUB_PATH"
+              export PATH="$dir:$PATH"
+            fi
+          done
+          VEGA_BIN=$(find "$HOME" -maxdepth 4 \( -name "vega" -o -name "kepler" \) -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$VEGA_BIN" ]; then
+            echo "$(dirname "$VEGA_BIN")" >> "$GITHUB_PATH"
+            echo "Found CLI: $VEGA_BIN"
+          fi
+
+      - name: Verify Vega CLI
+        run: |
+          echo "PATH=$PATH"
+          if command -v vega >/dev/null 2>&1; then
+            vega -v || vega --version || true
+          elif command -v kepler >/dev/null 2>&1; then
+            kepler -v || kepler --version || true
+          else
+            echo "Searching installed binaries..."
+            find "$HOME" -maxdepth 5 -executable -type f | head -n 40
+            exit 1
+          fi
+
+      - name: Generate Vega WebView Workspace & Inject X STB Assets
+        run: |
+          CLI="vega"
+          if ! command -v vega >/dev/null 2>&1 && command -v kepler >/dev/null 2>&1; then
+            CLI="kepler"
+          fi
+
+          rm -rf _vega_build
+          $CLI project generate --template vegaWebview --name "XSTB" --packageId "net.cabledeals.xstb" --outputDir "_vega_build" \
+            || $CLI project generate --template webview --name "XSTB" --packageId "net.cabledeals.xstb" --outputDir "_vega_build" \
+            || (mkdir -p _vega_build && cd _vega_build && $CLI project generate --template helloWorld --name "XSTB" --packageId "net.cabledeals.xstb")
+
+          mkdir -p _vega_build/assets/image _vega_build/src
+          cp assets/image/icon.png _vega_build/assets/image/icon.png
+
+          if [ -f _vega_build/src/App.tsx ]; then
+            cp src/App.tsx _vega_build/src/App.tsx
+          else
+            cp src/App.tsx _vega_build/App.tsx
+          fi
+
+          if [ -f _vega_build/manifest.toml ]; then
+            RUNTIME_MOD=$(grep -E 'runtime-module\s*=' _vega_build/manifest.toml | head -n 1 || true)
+            cp manifest.toml _vega_build/manifest.toml
+            if [ -n "$RUNTIME_MOD" ]; then
+              python3 -c '
+import pathlib, re, sys
+p = pathlib.Path("_vega_build/manifest.toml")
+txt = p.read_text()
+rt = sys.argv[1]
+txt = re.sub(r"runtime-module\s*=.*", rt, txt, count=1)
+p.write_text(txt)
+' "$RUNTIME_MOD"
+            fi
+          else
+            cp manifest.toml _vega_build/manifest.toml
+          fi
+
+      - name: Install Dependencies & Build Release VPKG
+        working-directory: _vega_build
+        run: |
+          npm install
+          npm install @amazon-devices/webview --save || true
+          cat package.json
+          if npm run | grep -q "build:release"; then
+            npm run build:release
+          elif npm run | grep -q "build:app"; then
+            npm run build:app
+          else
+            npx react-native build-kepler --build-type Release || vega project build --build-type Release || npm run build
+          fi
+
+      - name: List Generated VPKG Artifacts
+        run: |
+          mkdir -p dist_vpkg
+          find _vega_build -name "*.vpkg" -type f -exec cp -v {} dist_vpkg/ \;
+          ls -lh dist_vpkg/
+
+      - name: Upload X STB Vega OS (.vpkg)
+        uses: actions/upload-artifact@v4
+        with:
+          name: X_STB_Vega_OS_VPKG
+          path: dist_vpkg/*.vpkg
+          if-no-files-found: error
